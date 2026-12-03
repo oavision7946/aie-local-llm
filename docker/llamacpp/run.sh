@@ -6,6 +6,18 @@
 # Runs as the calling user (not root); the model cache is mounted read-only.
 set -euo pipefail
 
+# Auto-load secrets (e.g. HF_TOKEN) from the repo-root .env, if present; see .env.example.
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+echo "Launching llama.cpp server from ${repo_root}..."
+if [ -f "${repo_root}/.env" ]; then
+  echo "Loading ${repo_root}/.env..."
+  set -a
+  # shellcheck disable=SC1091
+  source "${repo_root}/.env"
+  set +a
+fi
+
 # Pinned by digest so results are reproducible; override LLAMACPP_IMAGE to try another build.
 LLAMACPP_IMAGE=${LLAMACPP_IMAGE:-"ghcr.io/ggml-org/llama.cpp:server-cuda13-b12199@sha256:19c9cdce4b2c28945e8eb5e10643a4d90876e918140210e18aebfc4ea7909536"}
 LLAMACPP_HF_REPO=${LLAMACPP_HF_REPO:-"ggml-org/Qwen3.8-27B-GGUF"}
@@ -19,6 +31,7 @@ LLAMACPP_CTX_SIZE=${LLAMACPP_CTX_SIZE:-8192}
 LLAMACPP_PARALLEL=${LLAMACPP_PARALLEL:-1}
 LLAMACPP_EXTRA_ARGS=${LLAMACPP_EXTRA_ARGS:-}
 
+echo "Looking for ${LLAMACPP_HF_FILE} from ${LLAMACPP_HF_REPO} in the local Hugging Face cache..."
 HF_HOME_DIR="${HOME}/.cache/huggingface"
 repo_dir="${HF_HOME_DIR}/hub/models--${LLAMACPP_HF_REPO//\//--}"
 model_file=$(ls "${repo_dir}"/snapshots/*/"${LLAMACPP_HF_FILE}" 2>/dev/null | head -n 1 || true)
@@ -27,7 +40,12 @@ if [ -z "${model_file}" ]; then
   echo "Download it first (see the comment at the top of this script)." >&2
   exit 1
 fi
+echo "Found ${model_file}."
 
+echo "Pulling ${LLAMACPP_IMAGE}..."
+docker pull "${LLAMACPP_IMAGE}"
+
+echo "Starting container aie-local-llm-llamacpp (${LLAMACPP_HF_FILE}, port ${LLAMACPP_PORT})..."
 docker run -d --rm --name aie-local-llm-llamacpp \
   --gpus all \
   --user "$(id -u):$(id -g)" \

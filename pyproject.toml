@@ -15,6 +15,7 @@ dependencies = [
     "sentence-transformers>=3.0",
     "numpy>=1.26",
     "python-multipart>=0.0.9",
+    "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]

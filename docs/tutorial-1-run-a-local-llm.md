@@ -16,13 +16,17 @@ docker --version    # confirm Docker + the NVIDIA Container Toolkit are set up
 
 Set an HF token so the download is authenticated — without one you'll see
 `Warning: You are sending unauthenticated requests to the HF Hub` in the container logs, and get lower
-rate limits and slower downloads (a token is also required if `Qwen/Qwen3.5-9B` is ever gated):
+rate limits and slower downloads (a token is also required if `Qwen/Qwen3.5-9B` is ever gated).
+Copy `.env.example` to `.env` and fill in `HF_TOKEN` there (never export a token directly on the
+command line, where it would land in shell history):
 
 ```bash
-export HF_TOKEN=hf_xxx  # https://huggingface.co/docs/hub/en/security-tokens
+cp .env.example .env
+# edit .env and set HF_TOKEN=hf_xxx  # https://huggingface.co/docs/hub/en/security-tokens
 ```
 
-`docker/vllm/run.sh` passes `HF_TOKEN` through to the container automatically if it's set in your shell.
+`docker/vllm/run.sh` loads the repo-root `.env` itself and passes `HF_TOKEN` through to the
+container automatically — no need to export it in your shell.
 
 ## 1. Launch vLLM with this model
 
@@ -145,7 +149,7 @@ bash docker/stop.sh
 | vLLM fails to recognize the model's architecture | Pinned vLLM image predates this model | Pull a newer `vllm/vllm-openai` tag and update `docker/vllm/run.sh` |
 | `/health` never returns 200 | Model still downloading/loading | `docker logs -f aie-local-llm-vllm` and wait; a 9B model typically takes 1-3 minutes to load once downloaded |
 | Gateway's `/v1/chat/completions` returns 502 | `config/engines.yaml`'s `model` doesn't match what vLLM was launched with, or the container isn't up | Confirm with `curl http://localhost:8000/v1/models` directly against vLLM |
-| `docker logs` shows "sending unauthenticated requests to the HF Hub" | `HF_TOKEN` wasn't set before launching | `export HF_TOKEN=hf_xxx`, then `bash docker/stop.sh` and relaunch |
+| `docker logs` shows "sending unauthenticated requests to the HF Hub" | `HF_TOKEN` isn't set in `.env` | Set it in `.env` (see step 0), then `bash docker/stop.sh` and relaunch |
 | Answer is slow and full of `<think>...</think>` reasoning text | Qwen3.5-9B reasons by default | Relaunch with `--default-chat-template-kwargs '{"enable_thinking":false}'` (step 1) |
 | Answer is truncated or ends with garbled text (e.g. a stray `cw` near `</think>`) | vLLM was launched without `--reasoning-parser qwen3`, so it can't correctly split thinking from the final answer | Relaunch with `VLLM_EXTRA_ARGS` including `--reasoning-parser qwen3` (step 1) |
 | `"finish_reason": "length"` and the answer stops mid-sentence, but there's no `<think>` tag anywhere | Thinking is correctly disabled, but Qwen3.5-9B still explains its reasoning in the final answer and ran out of `max_tokens` | Not a thinking leak — either raise `max_tokens` (~200 for simple arithmetic) or ask for a direct answer in the prompt, as in step 4 |

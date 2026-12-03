@@ -5,6 +5,18 @@
 # cache stay owned by you. HOME=/tmp gives compile and JIT caches a writable place.
 set -euo pipefail
 
+# Auto-load secrets (e.g. HF_TOKEN) from the repo-root .env, if present; see .env.example.
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+echo "Launching SGLang server from ${repo_root}..."
+if [ -f "${repo_root}/.env" ]; then
+  echo "Loading ${repo_root}/.env..."
+  set -a
+  # shellcheck disable=SC1091
+  source "${repo_root}/.env"
+  set +a
+fi
+
 # Pinned by digest so results are reproducible; override SGLANG_IMAGE to try another build.
 SGLANG_IMAGE=${SGLANG_IMAGE:-"lmsysorg/sglang:v0.5.23@sha256:f832b5c39559c9caa900b22ad37c76fcce66470676855c42052102c537812f1f"}
 SGLANG_MODEL=${SGLANG_MODEL:-"Qwen/Qwen2.5-3B-Instruct"}
@@ -22,6 +34,10 @@ if [ -z "${HF_TOKEN:-}" ]; then
     "(https://huggingface.co/docs/hub/en/security-tokens)" >&2
 fi
 
+echo "Pulling ${SGLANG_IMAGE}..."
+docker pull "${SGLANG_IMAGE}"
+
+echo "Starting container aie-local-llm-sglang (model ${SGLANG_MODEL}, port ${SGLANG_PORT})..."
 docker run -d --rm --name aie-local-llm-sglang \
   --gpus all --ipc=host \
   -p "127.0.0.1:${SGLANG_PORT}:30000" \

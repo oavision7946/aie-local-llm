@@ -27,11 +27,8 @@ how much GPU memory the LLM reserves.
 ## 1. Launch vLLM with the quantized LLM, leaving GPU headroom
 
 Both checkpoints are several GB+; set `HF_TOKEN` first for authenticated (faster, higher rate limit)
-downloads — see [Tutorial 1](tutorial-1-run-a-local-llm.md#0-prerequisites):
-
-```bash
-export HF_TOKEN=hf_xxx  # https://huggingface.co/docs/hub/en/security-tokens
-```
+downloads — see [Tutorial 1](tutorial-1-run-a-local-llm.md#0-prerequisites) (copy `.env.example` to
+`.env` and fill in `HF_TOKEN`; `docker/vllm/run.sh` loads it from there automatically).
 
 ```bash
 cd aie-local-llm
@@ -104,11 +101,11 @@ everything after it reuses the already-loaded model.
 ## 4. Start the gateway
 
 The embedding model downloads in-process (not inside a Docker container), via the
-`sentence-transformers`/`huggingface_hub` libraries, so make sure `HF_TOKEN` is set in **this** shell too
-— it's picked up automatically, no code change needed:
+`sentence-transformers`/`huggingface_hub` libraries, which read `HF_TOKEN` from the environment. The
+gateway loads `.env` itself on startup (`app/main.py`), so the same `HF_TOKEN` you set in `.env` for
+vLLM above covers this too — no shell export needed:
 
 ```bash
-export HF_TOKEN=hf_xxx  # if not already set in this shell
 uv sync
 uv run uvicorn app.main:app --port 9100
 curl http://127.0.0.1:9100/health

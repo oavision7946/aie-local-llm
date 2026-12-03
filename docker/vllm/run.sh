@@ -5,6 +5,18 @@
 # cache stay owned by you. HOME=/tmp gives compile and JIT caches a writable place.
 set -euo pipefail
 
+# Auto-load secrets (e.g. HF_TOKEN) from the repo-root .env, if present; see .env.example.
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+echo "Launching vLLM server from ${repo_root}..."
+if [ -f "${repo_root}/.env" ]; then
+  echo "Loading ${repo_root}/.env..."
+  set -a
+  # shellcheck disable=SC1091
+  source "${repo_root}/.env"
+  set +a
+fi
+
 # Pinned by digest so results are reproducible; override VLLM_IMAGE to try another build.
 VLLM_IMAGE=${VLLM_IMAGE:-"vllm/vllm-openai:v0.32.0@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34"}
 VLLM_MODEL=${VLLM_MODEL:-"Qwen/Qwen2.5-3B-Instruct"}
@@ -30,6 +42,10 @@ if [ -z "${HF_TOKEN:-}" ]; then
     "(https://huggingface.co/docs/hub/en/security-tokens)" >&2
 fi
 
+echo "Pulling ${VLLM_IMAGE}..."
+docker pull "${VLLM_IMAGE}"
+
+echo "Starting container aie-local-llm-vllm (model ${VLLM_MODEL}, port ${VLLM_PORT})..."
 docker run -d --rm --name aie-local-llm-vllm \
   --gpus all --ipc=host \
   -p "127.0.0.1:${VLLM_PORT}:8000" \

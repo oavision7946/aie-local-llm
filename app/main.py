@@ -1,7 +1,11 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from app.api import chat, documents, health, models
 from app.api.errors import register_exception_handlers
+from app.core.config import REPO_ROOT
+
+load_dotenv(REPO_ROOT / ".env")
 
 app = FastAPI(
     title="aie-local-llm",

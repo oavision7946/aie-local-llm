@@ -55,10 +55,13 @@ See `config/engines.yaml` and `config/rag.yaml` for all tunables.
 ## Running an engine
 
 Set `HF_TOKEN` first so the engine's Hugging Face downloads are authenticated (higher rate limits,
-faster downloads, required for gated models):
+faster downloads, required for gated models). Copy `.env.example` to `.env` and fill in `HF_TOKEN`
+there (never export a token directly on the command line, where it would land in shell history);
+each `docker/*/run.sh` script loads the repo-root `.env` itself before launching its container:
 
 ```bash
-export HF_TOKEN=hf_xxx  # https://huggingface.co/docs/hub/en/security-tokens
+cp .env.example .env
+# edit .env and set HF_TOKEN=hf_xxx  # https://huggingface.co/docs/hub/en/security-tokens
 ```
 
 Each script pulls/launches its container and prints a readiness check. vLLM, vLLM+LMCache and SGLang
@@ -71,9 +74,19 @@ nothing is running, so you don't need to track what's up before moving to the ne
 
 ```bash
 bash docker/vllm/run.sh
-until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health | grep -q 200; do sleep 3; done
+start_time=$(date +%s)
+until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health | grep -q 200; do
+  echo "[$(( $(date +%s) - start_time ))s] Waiting for vLLM on 127.0.0.1:8000 (first start compiles" \
+    "kernels and captures CUDA graphs, can take several minutes; see detailed progress with:" \
+    "docker logs -f aie-local-llm-vllm)..."
+  sleep 5
+done
+echo "vLLM is healthy after $(( $(date +%s) - start_time ))s."
 docker ps --format '{{.Names}} {{.Ports}}'   # confirm 127.0.0.1:8000, not 0.0.0.0
 curl http://127.0.0.1:8000/v1/models
+```
+- Stop the system:
+```bash
 bash docker/stop.sh
 ```
 
@@ -81,9 +94,19 @@ bash docker/stop.sh
 
 ```bash
 bash docker/vllm-lmcache/run.sh
-until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/health | grep -q 200; do sleep 3; done
+start_time=$(date +%s)
+until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/health | grep -q 200; do
+  echo "[$(( $(date +%s) - start_time ))s] Waiting for vLLM+LMCache on 127.0.0.1:8001 (first start" \
+    "compiles kernels and captures CUDA graphs, can take several minutes; see detailed progress with:" \
+    "docker logs -f aie-local-llm-vllm-lmcache)..."
+  sleep 5
+done
+echo "vLLM+LMCache is healthy after $(( $(date +%s) - start_time ))s."
 docker ps --format '{{.Names}} {{.Ports}}'   # confirm 127.0.0.1:8001, not 0.0.0.0
 curl http://127.0.0.1:8001/v1/models
+```
+- Stop the system:
+```bash
 bash docker/stop.sh
 ```
 
@@ -91,9 +114,19 @@ bash docker/stop.sh
 
 ```bash
 bash docker/sglang/run.sh
-until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:30000/health | grep -q 200; do sleep 3; done
+start_time=$(date +%s)
+until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:30000/health | grep -q 200; do
+  echo "[$(( $(date +%s) - start_time ))s] Waiting for SGLang on 127.0.0.1:30000 (first start compiles" \
+    "kernels and captures CUDA graphs, can take several minutes; see detailed progress with:" \
+    "docker logs -f aie-local-llm-sglang)..."
+  sleep 5
+done
+echo "SGLang is healthy after $(( $(date +%s) - start_time ))s."
 docker ps --format '{{.Names}} {{.Ports}}'   # confirm 127.0.0.1:30000, not 0.0.0.0
 curl http://127.0.0.1:30000/v1/models
+```
+- Stop the system:
+```bash
 bash docker/stop.sh
 ```
 
@@ -106,17 +139,47 @@ uvx --from 'huggingface_hub[cli]' hf download Qwen/Qwen2.5-3B-Instruct-GGUF qwen
 
 LLAMACPP_HF_REPO=Qwen/Qwen2.5-3B-Instruct-GGUF LLAMACPP_HF_FILE=qwen2.5-3b-instruct-q4_k_m.gguf \
   bash docker/llamacpp/run.sh
-until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8002/health | grep -q 200; do sleep 3; done
+start_time=$(date +%s)
+until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8002/health | grep -q 200; do
+  echo "[$(( $(date +%s) - start_time ))s] Waiting for llama.cpp on 127.0.0.1:8002 (loading the GGUF" \
+    "into GPU memory; see detailed progress with: docker logs -f aie-local-llm-llamacpp)..."
+  sleep 5
+done
+echo "llama.cpp is healthy after $(( $(date +%s) - start_time ))s."
 docker ps --format '{{.Names}} {{.Ports}}'   # confirm 127.0.0.1:8002, not 0.0.0.0
 curl http://127.0.0.1:8002/v1/models
+```
+- Stop the system:
+```bash
 bash docker/stop.sh
 ```
 
-Or via Compose profiles:
+### Running via Compose profiles
+
+vLLM, vLLM+LMCache and SGLang can each be run as a Compose profile instead of their `run.sh` script;
+pick the engine with `--profile`:
 
 ```bash
-cd docker && docker compose --profile vllm up
+cd docker
+docker compose --profile vllm up            # vLLM,         127.0.0.1:8000
+docker compose --profile vllm-lmcache up    # vLLM+LMCache, 127.0.0.1:8001
+docker compose --profile sglang up          # SGLang,       127.0.0.1:30000
 ```
+
+llama.cpp has no Compose profile: it needs a GGUF file already resolved from the Hugging Face cache
+before it can start (see the `docker/llamacpp/run.sh` example above, which checks for the file and
+tells you how to download it), so run it with that script directly.
+
+Pass your own user/group IDs so files written to the shared cache stay owned by you, same as the
+scripts: `UID=$(id -u) GID=$(id -g) docker compose --profile vllm up`. Unlike `run.sh` (which starts
+the container detached), `docker compose up` runs in the foreground — stop it with Ctrl-C, then
+
+```bash
+docker compose --profile vllm down          # vLLM,
+docker compose --profile vllm-lmcache down  # vLLM+LMCache,
+docker compose --profile sglang down        # SGLang,
+```
+to remove the container.
 
 Only one engine needs to be running at a time; set `active` in `config/engines.yaml` to match, or edit
 `base_url`/`model`/`enabled` for any entry.
@@ -197,12 +260,30 @@ API with `API_BASE_URL=http://host:port`.
 `bench/serve_bench.py` measures any OpenAI-compatible engine: load time, decode tokens/s (one stream and
 concurrent streams), prefill throughput and time to first token for long prompts, tool calling, and
 JSON-schema structured output. Prompts are synthetic and seeded. See
-[docs/benchmarking.md](docs/benchmarking.md) for the workflow and the latest results on this machine.
+[docs/benchmarking.md](docs/benchmarking.md) for the full workflow and the latest results on this machine.
+
+It benchmarks an engine that's already running — `run` makes real HTTP requests to `--base-url` and
+does not start one for you. Start the engine first and wait for it to answer (`wait` polls `/models`
+and prints the load time), or every test in `run` fails with `"error": "Connection error."`:
 
 ```bash
+bash docker/vllm/run.sh
+uv run python bench/serve_bench.py wait --base-url http://127.0.0.1:8000/v1
+
 uv run python bench/serve_bench.py run --base-url http://127.0.0.1:8000/v1 \
-  --model Qwen/Qwen2.5-3B-Instruct --label vllm-3b
+  --model Qwen/Qwen2.5-3B-Instruct --label vllm-3b --tests decode,concurrency,json
 ```
+
+- Stop the system:
+```bash
+bash docker/stop.sh
+```
+
+This restricts `--tests` to the three that pass against the quickstart's default launch settings.
+`prefill`'s default `--prefill-lengths` (8192, 32768) exceed `docker/vllm/run.sh`'s default
+`VLLM_MAX_MODEL_LEN=4096`, and `tools` needs the engine started with `--enable-auto-tool-choice` and a
+`--tool-call-parser` for the model (via `VLLM_EXTRA_ARGS`); see
+[docs/benchmarking.md](docs/benchmarking.md)'s workflow for a real run with all five tests.
 
 ## Running the tests
 
