@@ -1,18 +1,13 @@
-#embeddings:
-#  model: BAAI/bge-small-en-v1.5
-#  device: cpu  # vLLM/SGLang reserve most of the GPU; keep embeddings off it by default
-#
-#chunking:
-#  chunk_size: 500
-#  chunk_overlap: 50
-#
-#retrieval:
-#  top_k: 5
-#  default_corpus: default
-
+# Exactly one entry below must have enabled: true — that's the embedder the gateway loads.
+# Keep other models defined here, disabled, to switch between them without losing the config.
 embeddings:
-  model: nvidia/Nemotron-3-Embed-8B-BF16
-  device: cuda   # headroom permitting, per step 0 — use "cpu" if you skipped the NVFP4 swap
+  - model: BAAI/bge-small-en-v1.5
+    device: cpu  # vLLM/SGLang reserve most of the GPU; keep embeddings off it by default
+    enabled: false
+
+  - model: nvidia/Nemotron-3-Embed-8B-BF16
+    device: cuda   # headroom permitting, per Tutorial 2 step 0 — use "cpu" if you skipped the NVFP4 swap
+    enabled: true
 
 chunking:
   chunk_size: 500

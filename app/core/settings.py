@@ -38,6 +38,7 @@ class EmbeddingsConfig(_Strict):
     document_prompt: str | None = None
     truncate_dim: int | None = None
     dtype: str | None = None
+    enabled: bool = True
 
 
 class ChunkingConfig(_Strict):
@@ -51,9 +52,19 @@ class RetrievalConfig(_Strict):
 
 
 class RagConfig(_Strict):
-    embeddings: EmbeddingsConfig
+    embeddings: list[EmbeddingsConfig]
     chunking: ChunkingConfig
     retrieval: RetrievalConfig
+
+    def active_embeddings(self) -> EmbeddingsConfig:
+        enabled = [e for e in self.embeddings if e.enabled]
+        if len(enabled) != 1:
+            models = [e.model for e in enabled]
+            raise ValueError(
+                "rag.yaml must have exactly one enabled embeddings entry, "
+                f"found {len(enabled)}: {models}"
+            )
+        return enabled[0]
 
 
 class Settings(_Strict):

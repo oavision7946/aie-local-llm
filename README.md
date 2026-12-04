@@ -197,8 +197,9 @@ the memory. llama.cpp allocates its KV cache up front from `LLAMACPP_CTX_SIZE`. 
 `docker stats` does not show memory a container allocates on the GPU; use `free -m` to see the real total.
 
 The same applies to embedding models: the engine and the embedder compete for the same pool.
-`config/rag.yaml`'s `embeddings.device` defaults to `cpu` for this reason. Flip it to `cuda` only if you've
-left headroom in the engine's memory fraction.
+`config/rag.yaml`'s `embeddings` list is model configs you can switch between with each entry's `enabled`
+flag (exactly one must be `true`); the active entry's `device` defaults to `cpu` for this reason. Flip it
+to `cuda` only if you've left headroom in the engine's memory fraction.
 
 ### Running engines safely
 

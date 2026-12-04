@@ -14,16 +14,21 @@ This works two ways:
 
 ## 0. The `embeddings` config fields
 
+`embeddings` is a **list** — define as many models as you like, but exactly one needs
+`enabled: true` at a time; that's the one the gateway loads. Keep the others in the file,
+disabled, so switching models later is a one-line edit instead of retyping the whole block:
+
 ```yaml
 # config/rag.yaml
 embeddings:
-  model: BAAI/bge-small-en-v1.5   # any sentence-transformers-compatible repo id
-  device: cpu                     # or "cuda", headroom permitting
-  trust_remote_code: false        # required by some models with custom modeling code
-  query_prompt: null              # literal string prepended to queries only
-  document_prompt: null           # literal string prepended to documents only
-  truncate_dim: null              # shrink the output vector (Matryoshka-trained models)
-  dtype: null                     # forwarded as model_kwargs={"dtype": ...}; e.g. "bfloat16"
+  - model: BAAI/bge-small-en-v1.5   # any sentence-transformers-compatible repo id
+    device: cpu                     # or "cuda", headroom permitting
+    trust_remote_code: false        # required by some models with custom modeling code
+    query_prompt: null              # literal string prepended to queries only
+    document_prompt: null           # literal string prepended to documents only
+    truncate_dim: null              # shrink the output vector (Matryoshka-trained models)
+    dtype: null                     # forwarded as model_kwargs={"dtype": ...}; e.g. "bfloat16"
+    enabled: true                   # exactly one entry must be true
 ```
 
 `query_prompt`/`document_prompt` exist because several newer embedding models expect a literal
@@ -59,19 +64,21 @@ not independently re-verified at those sizes):
 
 ```yaml
 embeddings:
-  model: Qwen/Qwen3-Embedding-0.6B
-  device: cpu
-  query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
-  # document_prompt stays unset — Qwen3-Embedding wants no prefix on documents.
-  # truncate_dim: 512  # optional: shrink the 1024-dim output to save vector-store memory
+  - model: Qwen/Qwen3-Embedding-0.6B
+    device: cpu
+    query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+    # document_prompt stays unset — Qwen3-Embedding wants no prefix on documents.
+    # truncate_dim: 512  # optional: shrink the 1024-dim output to save vector-store memory
+    enabled: true
 ```
 
 **BGE-M3** — no prompt needed; the card explicitly says it doesn't require one:
 
 ```yaml
 embeddings:
-  model: BAAI/bge-m3
-  device: cpu
+  - model: BAAI/bge-m3
+    device: cpu
+    enabled: true
 ```
 
 > BGE-M3 also supports sparse (lexical) and multi-vector (ColBERT-style) retrieval, but **not** through
@@ -83,11 +90,12 @@ embeddings:
 
 ```yaml
 embeddings:
-  model: google/embeddinggemma-300m
-  device: cpu
-  query_prompt: "task: search result | query: "
-  document_prompt: "title: none | text: "
-  # truncate_dim: 256  # optional Matryoshka truncation (also 512, 128)
+  - model: google/embeddinggemma-300m
+    device: cpu
+    query_prompt: "task: search result | query: "
+    document_prompt: "title: none | text: "
+    # truncate_dim: 256  # optional Matryoshka truncation (also 512, 128)
+    enabled: true
 ```
 
 > Hugging Face may show this model as requiring you to accept Google's Gemma license on the model page
@@ -98,12 +106,13 @@ embeddings:
 
 ```yaml
 embeddings:
-  model: microsoft/harrier-oss-v1-27b
-  device: cpu            # or cuda, sized per Tutorial 2, if you have the headroom
-  dtype: bfloat16         # the card loads it as model_kwargs={"dtype": "auto"}; pin bfloat16
-                           # explicitly so the checkpoint doesn't default to float32 and double
-                           # its ~54GB footprint
-  query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+  - model: microsoft/harrier-oss-v1-27b
+    device: cpu            # or cuda, sized per Tutorial 2, if you have the headroom
+    dtype: bfloat16         # the card loads it as model_kwargs={"dtype": "auto"}; pin bfloat16
+                             # explicitly so the checkpoint doesn't default to float32 and double
+                             # its ~54GB footprint
+    query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+    enabled: true
 ```
 
 This one was **not loaded on this box** — 54GB (BF16) was more than this pass justified downloading just

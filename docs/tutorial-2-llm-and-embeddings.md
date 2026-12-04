@@ -82,8 +82,9 @@ engines:
 ```yaml
 # config/rag.yaml
 embeddings:
-  model: nvidia/Nemotron-3-Embed-8B-BF16
-  device: cuda   # headroom permitting, per step 0 — use "cpu" if you skipped the NVFP4 swap
+  - model: nvidia/Nemotron-3-Embed-8B-BF16
+    device: cuda   # headroom permitting, per step 0 — use "cpu" if you skipped the NVFP4 swap
+    enabled: true  # exactly one entry must be true — see Tutorial 3
 
 chunking:
   chunk_size: 500

@@ -20,7 +20,7 @@ def get_embedder() -> Embedder:
         SentenceTransformersEmbedder,
     )
 
-    cfg = get_settings().rag.embeddings
+    cfg = get_settings().rag.active_embeddings()
     return SentenceTransformersEmbedder(
         cfg.model,
         device=cfg.device,
