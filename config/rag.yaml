@@ -9,6 +9,28 @@ embeddings:
     device: cuda   # headroom permitting, per Tutorial 2 step 0 — use "cpu" if you skipped the NVFP4 swap
     enabled: true
 
+  - model: Qwen/Qwen3-Embedding-0.6B
+    device: cpu
+    query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+    # document_prompt stays unset — Qwen3-Embedding wants no prefix on documents.
+    # truncate_dim: 512  # optional: shrink the 1024-dim output to save vector-store memory
+    enabled: false
+
+  - model: google/embeddinggemma-300m
+    device: cpu
+    query_prompt: "task: search result | query: "
+    document_prompt: "title: none | text: "
+    # truncate_dim: 256  # optional Matryoshka truncation (also 512, 128)
+    enabled: false
+
+  - model: microsoft/harrier-oss-v1-27b
+    device: cpu           # or cuda, sized per Tutorial 2, if you have the headroom
+    dtype: bfloat16       # the card loads it as model_kwargs={"dtype": "auto"}; pin bfloat16
+                          # explicitly so the checkpoint doesn't default to float32 and double
+                          # its ~54GB footprint
+    query_prompt: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+    enabled: false
+
 chunking:
   chunk_size: 500
   chunk_overlap: 50

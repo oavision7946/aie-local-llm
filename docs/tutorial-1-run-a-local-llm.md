@@ -156,5 +156,6 @@ bash docker/stop.sh
 
 ## Next step
 
-[Tutorial 2](tutorial-2-llm-and-embeddings.md) adds an embedding model alongside the LLM so you can use
-RAG, not just plain chat.
+[Tutorial 2](tutorial-2-embedding-models.md) configures a retrieval-tuned embedding model on its own (no
+LLM required). [Tutorial 3](tutorial-3-llm-and-embeddings.md) then combines it with a large LLM for full
+RAG.

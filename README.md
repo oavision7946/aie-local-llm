@@ -10,11 +10,12 @@ New to this box? Start with the tutorials:
 
 - [Tutorial 1: Run a local LLM](docs/tutorial-1-run-a-local-llm.md) — serve `Qwen/Qwen3.5-9B` through
   vLLM and talk to it via the gateway. No RAG, shortest path to a working endpoint.
-- [Tutorial 2: Run an LLM + an embedding model](docs/tutorial-2-llm-and-embeddings.md) — add
+- [Tutorial 2: Configure an embedding model](docs/tutorial-2-embedding-models.md) — verified configs for
+  Qwen3-Embedding, BGE-M3, EmbeddingGemma and others, with prompt-prefix and `trust_remote_code`
+  handling. No LLM required.
+- [Tutorial 3: Run an LLM + an embedding model](docs/tutorial-3-llm-and-embeddings.md) — add
   `nvidia/Nemotron-3-Embed-8B-BF16` alongside `Qwen/Qwen3.8-27B` so RAG retrieval uses a real
   retrieval-tuned embedder, including how to budget GPU memory across both models.
-- [Tutorial 3: Configure an embedding model](docs/tutorial-3-embedding-models.md) — verified configs for
-  Qwen3-Embedding, BGE-M3, EmbeddingGemma and others, with prompt-prefix and `trust_remote_code` handling.
 
 ## Why OpenAI-compatible?
 

@@ -1,11 +1,12 @@
-# Tutorial 2: Run an LLM + an embedding model together (Qwen3.8-27B + Nemotron-3-Embed-8B)
+# Tutorial 3: Run an LLM + an embedding model together (Qwen3.8-27B + Nemotron-3-Embed-8B)
 
 This walks through running a larger local LLM — [`Qwen/Qwen3.8-27B`](https://huggingface.co/Qwen/Qwen3.8-27B)
 — **alongside** a dedicated embedding model —
 [`nvidia/Nemotron-3-Embed-8B-BF16`](https://huggingface.co/nvidia/Nemotron-3-Embed-8B-BF16) — so RAG
 retrieval uses a real retrieval-tuned embedder instead of the small default
-(`BAAI/bge-small-en-v1.5`). Read [Tutorial 1](tutorial-1-run-a-local-llm.md) first if you haven't served a
-local model through this gateway before.
+(`BAAI/bge-small-en-v1.5`). Read [Tutorial 1](tutorial-1-run-a-local-llm.md) first if this is the first
+local model served through this gateway, and [Tutorial 2](tutorial-2-embedding-models.md) for the
+`embeddings` config fields this tutorial's step 3 relies on.
 
 ## 0. Size the memory budget first
 
@@ -84,7 +85,7 @@ engines:
 embeddings:
   - model: nvidia/Nemotron-3-Embed-8B-BF16
     device: cuda   # headroom permitting, per step 0 — use "cpu" if you skipped the NVFP4 swap
-    enabled: true  # exactly one entry must be true — see Tutorial 3
+    enabled: true  # exactly one entry must be true — see Tutorial 2
 
 chunking:
   chunk_size: 500

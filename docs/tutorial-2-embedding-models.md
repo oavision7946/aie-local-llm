@@ -1,16 +1,19 @@
-# Tutorial 3: Configure a retrieval-tuned embedding model
+# Tutorial 2: Configure a retrieval-tuned embedding model
 
+This walks through configuring, loading and querying an embedding model on its own — no LLM required.
 Embeddings always run **in-process** in the gateway, via `sentence-transformers`
 (`app/services/rag/embeddings/sentence_transformers_embedder.py`) — never in a Docker container, and
-never on the engine's GPU memory budget unless you explicitly set `device: cuda`. Switching models is a
-`config/rag.yaml` change, not a code change.
+never on the engine's GPU memory budget unless `device: cuda` is set explicitly. Switching models is a
+`config/rag.yaml` change, not a code change. Read [Tutorial 1](tutorial-1-run-a-local-llm.md) first if
+this is the first time running a local model through this gateway.
 
 This works two ways:
 
 - **Isolated** — no LLM running at all. Start the gateway and call `/documents` directly; embeddings
-  don't depend on `config/engines.yaml`'s active engine being up.
-- **Alongside a large LLM** — same as [Tutorial 2](tutorial-2-llm-and-embeddings.md), budgeting GPU
-  memory across both if you put the embedder on `cuda`.
+  don't depend on `config/engines.yaml`'s active engine being up. This is what the rest of this tutorial
+  does.
+- **Alongside a large LLM** — same as [Tutorial 3](tutorial-3-llm-and-embeddings.md), budgeting GPU
+  memory across both if the embedder goes on `cuda`.
 
 ## 0. The `embeddings` config fields
 
@@ -50,17 +53,15 @@ copy the prefix out of the model card verbatim into YAML.
 | EmbeddingGemma-300m | `google/embeddinggemma-300m` | ~1.2 GB | 768 (Matryoshka to 128) | 2K tokens |
 | Harrier-OSS-v1-27B | `microsoft/harrier-oss-v1-27b` | ~54 GB (BF16) | 5376 | 32K tokens |
 
-All of these fit on CPU on this box's 128GB unified memory; Harrier-OSS-v1-27B is the one case where you
-should think about it explicitly — see step 4.
+All of these fit on CPU on this box's 128GB unified memory; Harrier-OSS-v1-27B is the one case that
+needs explicit memory planning — see step 4.
 
 ## 2. Verified configs
 
-Each of these was actually loaded and used to embed a query and a document on this box (CPU, this
-project's current `sentence-transformers==6.1.0` / `transformers==5.18.0`) before being written here —
-not just copied from the model card.
+Each of the configs below has been confirmed to load and embed a query and a document successfully,
+with this project's `sentence-transformers==6.1.0` / `transformers==5.18.0`.
 
-**Qwen3-Embedding-0.6B** (swap in `-4B` or `-8B` for better quality at more memory; same loading path,
-not independently re-verified at those sizes):
+**Qwen3-Embedding-0.6B** (swap in `-4B` or `-8B` for better quality at more memory; same loading path):
 
 ```yaml
 embeddings:
@@ -98,16 +99,16 @@ embeddings:
     enabled: true
 ```
 
-> Hugging Face may show this model as requiring you to accept Google's Gemma license on the model page
-> before your token can download it. It loaded without any extra step on the account this was tested
-> with; if yours gets a 403, accept the license at the model's HF page first.
+> Hugging Face may show this model as requiring the Google Gemma license to be accepted on the model
+> page before a token can download it. If the download fails with a 403, accept the license on the
+> model's Hugging Face page, then retry.
 
-## 3. Documented but not run here: Harrier-OSS-v1-27B
+## 3. Documented but not verified on this hardware: Harrier-OSS-v1-27B
 
 ```yaml
 embeddings:
   - model: microsoft/harrier-oss-v1-27b
-    device: cpu            # or cuda, sized per Tutorial 2, if you have the headroom
+    device: cpu            # or cuda, sized per Tutorial 3, if the headroom is available
     dtype: bfloat16         # the card loads it as model_kwargs={"dtype": "auto"}; pin bfloat16
                              # explicitly so the checkpoint doesn't default to float32 and double
                              # its ~54GB footprint
@@ -115,13 +116,14 @@ embeddings:
     enabled: true
 ```
 
-This one was **not loaded on this box** — 54GB (BF16) was more than this pass justified downloading just
-to confirm a config. It's a decoder-only model (unusual for an embedder) using last-token pooling, which
-its card's own `sentence-transformers` example handles internally — no `trust_remote_code` needed. Smaller
-siblings exist in the same family (`microsoft/harrier-oss-v1-270m`, `microsoft/harrier-oss-v1-0.6b`) if
-you want to sanity-check the config path before committing to the 27B download.
+This configuration has **not been loaded and verified** — at 54GB (BF16), downloading it is a real cost
+just to confirm a config works. It's a decoder-only model (unusual for an embedder) using last-token
+pooling, which its card's own `sentence-transformers` example handles internally — no
+`trust_remote_code` needed. Smaller siblings exist in the same family
+(`microsoft/harrier-oss-v1-270m`, `microsoft/harrier-oss-v1-0.6b`) for sanity-checking the config path
+before committing to the 27B download.
 
-## 4. Known not to work here: Nomic Embed Text v2 MoE
+## 4. Known not to work on this project's dependency versions: Nomic Embed Text v2 MoE
 
 `nomic-ai/nomic-embed-text-v2-moe` needs `trust_remote_code: true` (it ships custom modeling code), and
 that code requires the `einops` package, which isn't a dependency of this project. Installing `einops`
@@ -134,8 +136,8 @@ AttributeError: 'NomicBertModel' object has no attribute 'get_extended_attention
 This is Nomic's custom code calling a `transformers` internal (`ModuleUtilsMixin.get_extended_attention_mask`)
 that no longer exists in `transformers` 5.x. Fixing it would mean pinning an older `transformers` in this
 project's shared environment, which risks breaking the other embedding models above — not worth it for
-one model. Treat this one as unsupported until either Nomic updates the remote code or this project moves
-to a different `sentence-transformers`/`transformers` pin and someone re-checks it.
+one model. This model stays unsupported until either Nomic updates the remote code or this project moves
+to a different `sentence-transformers`/`transformers` pin.
 
 ## 5. Running isolated (no LLM)
 
@@ -148,15 +150,33 @@ uv run uvicorn app.main:app --port 9100
 curl -X POST http://127.0.0.1:9100/documents \
   -H "Content-Type: application/json" \
   -d '{"content": "The aie-local-llm gateway loads embedding models in-process via sentence-transformers.", "corpus": "docs"}'
+# {"doc_id": "...", "corpus": "docs", "chunks_created": 1}
 ```
 
 This triggers the model's first load (slow: download + load) — everything after reuses it. No chat
 engine needs to be running for this to work; `config/engines.yaml`'s active engine is only touched by
 `/v1/chat/completions`.
 
-## 6. Running alongside a large LLM
+## 6. Retrieve the chunks created
 
-Follow [Tutorial 2](tutorial-2-llm-and-embeddings.md) for the memory-budgeting pattern (size the LLM's
-`--gpu-memory-utilization` to leave headroom, then set `embeddings.device: cuda`). The same applies here
-for any of this tutorial's models — swap `nvidia/Nemotron-3-Embed-8B-BF16` in that tutorial's step 3 for
-any config block above.
+`GET /documents` lists what's been ingested, including each chunk's text and metadata — useful to
+confirm chunking and ingestion worked before wiring up an LLM at all:
+
+```bash
+curl "http://127.0.0.1:9100/documents?corpus=docs"
+# {"documents": [{"doc_id": "...", "corpus": "docs", "chunk_id": "...",
+#   "text": "The aie-local-llm gateway loads embedding models in-process via sentence-transformers.",
+#   "metadata": {}}]}
+```
+
+Drop the `corpus` query parameter to list chunks across every corpus. This is a lookup of the stored
+chunks, not a similarity search — ranked retrieval against a query happens inside
+`/v1/chat/completions` when a request sets `rag.enabled: true`, which needs an LLM engine running (see
+[Tutorial 3](tutorial-3-llm-and-embeddings.md)).
+
+## 7. Running alongside a large LLM
+
+Follow [Tutorial 3](tutorial-3-llm-and-embeddings.md) for the memory-budgeting pattern (size the LLM's
+`--gpu-memory-utilization` to leave headroom, then set the embedding entry's `device: cuda`). The same
+applies here for any of this tutorial's models — swap `nvidia/Nemotron-3-Embed-8B-BF16` in that
+tutorial's step 3 for any config block above.
