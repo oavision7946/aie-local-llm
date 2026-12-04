@@ -46,16 +46,22 @@ explicitly avoids relying on that).
 Wait for readiness:
 
 ```bash
-until curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/health | grep -q 200; do
+start_time=$(date +%s)
+until curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health | grep -q 200; do
+  echo "[$(( $(date +%s) - start_time ))s] Waiting for vLLM on 127.0.0.1:8000 (first start compiles" \
+    "kernels and captures CUDA graphs, can take several minutes; see detailed progress with:" \
+    "docker logs -f aie-local-llm-vllm)..."
   sleep 3
 done
-echo "vLLM is ready"
+echo "vLLM is healthy after $(( $(date +%s) - start_time ))s."
 ```
 
-Check how much GPU memory is actually in use before moving on:
+Check how much GPU memory is actually in use before moving on. On this DGX Spark's GB10 chip,
+`nvidia-smi`'s `memory.used`/`memory.total` fields report `[N/A]` — unified memory means there's no
+separate GPU memory pool for NVML to report — so query per-process usage instead:
 
 ```bash
-nvidia-smi --query-gpu=memory.used,memory.total --format=csv
+nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
 ```
 
 ## 2. Point the gateway at the LLM
@@ -125,7 +131,7 @@ curl -X POST http://127.0.0.1:9100/documents \
 This triggers the embedding model's first load. Watch GPU memory climb during this call:
 
 ```bash
-watch -n 1 nvidia-smi --query-gpu=memory.used,memory.total --format=csv
+watch -n 1 nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
 ```
 
 If this step OOMs, lower `VLLM_GPU_MEMORY_UTILIZATION` further and relaunch vLLM, or switch
@@ -170,4 +176,5 @@ bash docker/stop.sh
 | CUDA OOM when the embedding model loads | GPU headroom left by vLLM is smaller than the embedder needs | Lower `VLLM_GPU_MEMORY_UTILIZATION` and relaunch vLLM, or set `embeddings.device: cpu` |
 | vLLM fails to start with an NVFP4-related error | `--quantization modelopt_fp4` missing or vLLM image predates NVFP4 support | Confirm the flag is set; check `docker logs aie-local-llm-vllm` |
 | First ingest/chat call is very slow | Expected — it's downloading and loading the 8B embedding model | Subsequent calls reuse the loaded model and are fast |
+| `nvidia-smi --query-gpu=memory.used,memory.total` prints `[N/A], [N/A]` | GB10's unified memory has no separate GPU memory pool for NVML to report | Use `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv` (steps 1 and 5) or `free -h` for overall unified-memory usage |
 | `/documents` or RAG-enabled chat returns empty `sources` | Query embedding didn't match any ingested chunk, or wrong `corpus` name | Confirm with `curl http://127.0.0.1:9100/documents?corpus=docs` that the chunk was actually ingested |
