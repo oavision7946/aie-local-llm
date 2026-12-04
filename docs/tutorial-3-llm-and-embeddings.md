@@ -171,6 +171,27 @@ Toggle "Use retrieval-augmented generation" on, set the corpus to `docs`, and as
 bash docker/stop.sh
 ```
 
+Both models together are tens of GB in the shared Hugging Face cache (`~/.cache/huggingface`) — see
+step 0's size table. If this box is short on disk space and they won't be needed again soon, remove them
+with the `hf` CLI (`huggingface_hub`'s own cache tool — it also cleans up the deduplicated blob storage
+underneath, unlike a plain `rm -rf` on the model's folder):
+
+```bash
+uv run hf cache ls                                              # see what's cached and how much space it uses
+uv run hf cache rm model/nvidia/Qwen3.8-27B-NVFP4 --yes
+uv run hf cache rm model/nvidia/Nemotron-3-Embed-8B-BF16 --yes
+```
+
+If you also ran this project's own tests, lint, or type checks while following along, clear their local
+caches too — safe to delete, since they're already gitignored and regenerate automatically on the next
+run:
+
+```bash
+find . -path ./.venv -prune -o \
+  \( -name "__pycache__" -o -name ".ruff_cache" -o -name ".pytest_cache" -o -name ".mypy_cache" \) \
+  -exec rm -rf {} +
+```
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |

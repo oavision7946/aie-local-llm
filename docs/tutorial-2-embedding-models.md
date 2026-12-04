@@ -180,3 +180,30 @@ Follow [Tutorial 3](tutorial-3-llm-and-embeddings.md) for the memory-budgeting p
 `--gpu-memory-utilization` to leave headroom, then set the embedding entry's `device: cuda`). The same
 applies here for any of this tutorial's models — swap `nvidia/Nemotron-3-Embed-8B-BF16` in that
 tutorial's step 3 for any config block above.
+
+## 8. Clean up
+
+```bash
+bash docker/stop.sh
+```
+
+Whichever embedding model(s) got downloaded while trying the configs above stay in the shared Hugging
+Face cache (`~/.cache/huggingface`). If this box is short on disk space and a model won't be needed
+again soon, remove it with the `hf` CLI (`huggingface_hub`'s own cache tool — it also cleans up the
+deduplicated blob storage underneath, unlike a plain `rm -rf` on the model's folder):
+
+```bash
+uv run hf cache ls                                          # see what's cached and how much space it uses
+uv run hf cache rm model/Qwen/Qwen3-Embedding-0.6B --yes     # swap in whichever repo id was actually tried,
+                                                              # e.g. model/BAAI/bge-m3 or model/google/embeddinggemma-300m
+```
+
+If you also ran this project's own tests, lint, or type checks while following along, clear their local
+caches too — safe to delete, since they're already gitignored and regenerate automatically on the next
+run:
+
+```bash
+find . -path ./.venv -prune -o \
+  \( -name "__pycache__" -o -name ".ruff_cache" -o -name ".pytest_cache" -o -name ".mypy_cache" \) \
+  -exec rm -rf {} +
+```
